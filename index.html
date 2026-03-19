@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0F172A">
+<title>DriveTrust – Fahrzeugüberführung</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/signature_pad/4.1.7/signature_pad.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --primary: #2563EB;
+  --primary-dark: #1D4ED8;
+  --primary-light: #DBEAFE;
+  --success: #10B981;
+  --success-light: #D1FAE5;
+  --warning: #F59E0B;
+  --warning-light: #FEF3C7;
+  --danger: #EF4444;
+  --danger-light: #FEE2E2;
+  --bg: #F1F5F9;
+  --card: #FFFFFF;
+  --text: #0F172A;
+  --text-secondary: #64748B;
+  --text-muted: #94A3B8;
+  --border: #E2E8F0;
+  --border-focus: #2563EB;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+  --shadow-lg: 0 10px 25px rgba(0,0,0,0.1), 0 4px 10px rgba(0,0,0,0.06);
+  --shadow-xl: 0 20px 40px rgba(0,0,0,0.15);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --radius-xs: 6px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+body { padding-bottom: calc(20px + var(--safe-bottom)); }
+
+/* TOAST */
+#toast-container {
+  position: fixed; top: calc(16px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+  z-index: 10000; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  width: 90%; max-width: 400px;
+}
+.toast {
+  background: var(--text); color: white; padding: 14px 20px; border-radius: var(--radius-sm);
+  font-size: 14px; font-weight: 500; box-shadow: var(--shadow-xl);
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 2.7s forwards;
+  display: flex; align-items: center; gap: 10px;
+}
+.toast.success { background: var(--success); }
+.toast.error { background: var(--danger); }
+.toast.warning { background: var(--warning); color: var(--text); }
+.toast-icon { font-size: 18px; flex-shrink: 0; }
+
+@keyframes toastIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toastOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+  20%, 40%, 60%, 80% { transform: translateX(4px); }
+}
+.shake { animation: shake 0.5s ease; }
+
+/* HEADER */
+.app-header {
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+  padding: calc(16px + var(--safe-top)) 20px 20px;
+  color: white; position: sticky; top: 0; z-index: 100;
+}
+.header-inner { display: flex; align-items: center; gap: 12px; }
+.header-back {
+  background: none; border: none; color: white; font-size: 24px; cursor: pointer;
+  padding: 8px; margin: -8px; display: none; flex-shrink: 0;
+}
+.header-back.visible { display: block; }
+.header-title { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+.header-subtitle { font-size: 12px; color: #94A3B8; font-weight: 400; margin-top: 2px; }
+.header-logo { display: flex; align-items: center; gap: 10px; }
+.header-logo-icon {
+  width: 36px; height: 36px; background: var(--primary); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center; font-size: 18px;
+}
+
+/* SCREENS */
+.screen { display: none; animation: fadeIn 0.3s ease; }
+.screen.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+/* HOME */
+.home-content { padding: 20px; }
+.home-greeting { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 4px; }
+.home-sub { font-size: 15px; color: var(--text-secondary); margin-bottom: 24px; }
+
+.home-card {
+  background: var(--card); border-radius: var(--radius); padding: 24px;
+  margin-bottom: 16px; box-shadow: var(--shadow); cursor: pointer;
+  transition: all 0.2s ease; border: 2px solid transparent; position: relative; overflow: hidden;
+}
+.home-card:active { transform: scale(0.98); }
+.home-card:hover { border-color: var(--primary); box-shadow: var(--shadow-lg); }
+.home-card-icon {
+  width: 52px; height: 52px; border-radius: 14px; display: flex;
+  align-items: center; justify-content: center; font-size: 24px; margin-bottom: 16px;
+}
+.home-card-icon.blue { background: var(--primary-light); }
+.home-card-icon.green { background: var(--success-light); }
+.home-card-icon.amber { background: var(--warning-light); }
+.home-card-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.home-card-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.5; padding-right: 30px; }
+.home-card-arrow {
+  position: absolute; right: 20px; top: 50%; transform: translateY(-50%);
+  font-size: 20px; color: var(--text-muted); transition: transform 0.2s;
+}
+.home-card:hover .home-card-arrow { transform: translateY(-50%) translateX(4px); }
+
+.home-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+.stat-card {
+  background: var(--card); border-radius: var(--radius-sm); padding: 16px;
+  box-shadow: var(--shadow); text-align: center;
+}
+.stat-num { font-size: 28px; font-weight: 800; color: var(--primary); }
+.stat-label { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+/* FORM */
+.form-container { padding: 20px; padding-bottom: 100px; }
+.form-section {
+  background: var(--card); border-radius: var(--radius); padding: 20px;
+  margin-bottom: 16px; box-shadow: var(--shadow);
+}
+.form-section-title {
+  font-size: 16px; font-weight: 700; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 8px;
+}
+.form-section-icon { font-size: 18px; }
+
+.form-group { margin-bottom: 16px; }
+.form-group:last-child { margin-bottom: 0; }
+.form-label {
+  display: block; font-size: 13px; font-weight: 600; color: var(--text-secondary);
+  margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.form-label .required { color: var(--danger); }
+
+.form-input, .form-select, .form-textarea {
+  width: 100%; padding: 14px 16px; border: 2px solid var(--border);
+  border-radius: var(--radius-sm); font-size: 16px; font-family: inherit;
+  background: var(--card); color: var(--text); transition: all 0.2s;
+  -webkit-appearance: none; appearance: none;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  outline: none; border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+.form-input.error, .form-select.error, .form-textarea.error {
+  border-color: var(--danger); background: var(--danger-light);
+}
+.form-error-msg {
+  font-size: 12px; color: var(--danger); margin-top: 4px; display: none; font-weight: 500;
+}
+.form-input.error ~ .form-error-msg,
+.form-select.error ~ .form-error-msg,
+.form-textarea.error ~ .form-error-msg { display: block; }
+
+.form-textarea { min-height: 100px; resize: vertical; }
+.form-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748B' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 16px center; padding-right: 40px;
+}
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* TABS */
+.tab-bar {
+  display: flex; background: var(--card); border-radius: var(--radius-sm);
+  padding: 4px; margin-bottom: 16px; gap: 4px; box-shadow: var(--shadow);
+}
+.tab-btn {
+  flex: 1; padding: 10px 8px; border: none; background: transparent;
+  border-radius: var(--radius-xs); font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s; color: var(--text-secondary); font-family: inherit;
+  white-space: nowrap;
+}
+.tab-btn.active { background: var(--primary); color: white; box-shadow: var(--shadow); }
+.tab-content { display: none; animation: fadeIn 0.25s ease; }
+.tab-content.active { display: block; }
+
+/* PHOTO GRID */
+.photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.photo-cell {
+  aspect-ratio: 1; border-radius: var(--radius-xs); overflow: hidden;
+  position: relative; background: var(--bg);
+}
+.photo-cell img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer; }
+.photo-cell .photo-overlay {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: linear-gradient(transparent, rgba(0,0,0,0.7));
+  padding: 6px 8px; font-size: 9px; color: white; font-weight: 500; line-height: 1.3;
+}
+.photo-cell .photo-delete {
+  position: absolute; top: 4px; right: 4px; width: 26px; height: 26px;
+  background: rgba(0,0,0,0.6); border: none; border-radius: 50%;
+  color: white; font-size: 14px; cursor: pointer; display: flex;
+  align-items: center; justify-content: center; z-index: 2;
+}
+.photo-add {
+  aspect-ratio: 1; border: 2px dashed var(--border); border-radius: var(--radius-xs);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; transition: all 0.2s; gap: 4px;
+}
+.photo-add:hover { border-color: var(--primary); background: var(--primary-light); }
+.photo-add-icon { font-size: 28px; color: var(--text-muted); }
+.photo-add-text { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+
+/* DAMAGE */
+.damage-item {
+  background: var(--bg); border-radius: var(--radius-sm); padding: 16px;
+  margin-bottom: 12px;
+}
+.damage-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.damage-item-num { font-weight: 700; font-size: 14px; }
+.damage-item-remove {
+  background: var(--danger-light); border: none; color: var(--danger);
+  padding: 6px 12px; border-radius: var(--radius-xs); cursor: pointer;
+  font-size: 12px; font-weight: 600; font-family: inherit;
+}
+.damage-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.damage-photo-cell { aspect-ratio: 1; border-radius: 6px; overflow: hidden; position: relative; }
+.damage-photo-cell img { width: 100%; height: 100%; object-fit: cover; cursor: pointer; display: block; }
+
+/* SIGNATURE */
+.signature-area {
+  border: 2px dashed var(--border); border-radius: var(--radius-sm);
+  padding: 20px; text-align: center; cursor: pointer; transition: all 0.2s;
+  min-height: 120px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px; margin-top: 8px;
+}
+.signature-area:hover { border-color: var(--primary); background: var(--primary-light); }
+.signature-area.has-signature { border-style: solid; border-color: var(--success); padding: 8px; background: white; }
+.signature-area.has-signature img { width: 100%; max-height: 150px; object-fit: contain; }
+.signature-hint { font-size: 13px; color: var(--text-muted); }
+.signature-icon { font-size: 32px; color: var(--text-muted); }
+
+/* SIG MODAL */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  z-index: 9000; display: none; align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.active { display: flex; }
+
+.sig-modal {
+  background: white; width: 100vw; height: 100dvh;
+  display: flex; flex-direction: column;
+}
+.sig-modal-header {
+  padding: 16px 20px; display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.sig-modal-title { font-weight: 700; font-size: 18px; }
+.sig-modal-actions { display: flex; gap: 8px; }
+.sig-modal-body { flex: 1; position: relative; overflow: hidden; touch-action: none; }
+.sig-modal-body canvas { display: block; }
+.sig-modal-footer {
+  padding: 16px 20px; border-top: 1px solid var(--border);
+  display: flex; gap: 12px; flex-shrink: 0;
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+/* BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 14px 24px; border: none; border-radius: var(--radius-sm);
+  font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  font-family: inherit; width: 100%;
+}
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: var(--primary); color: white; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-success { background: var(--success); color: white; }
+.btn-danger { background: var(--danger); color: white; }
+.btn-outline { background: transparent; color: var(--text); border: 2px solid var(--border); }
+.btn-outline:hover { border-color: var(--text); }
+.btn-sm { padding: 10px 16px; font-size: 13px; }
+.btn-icon {
+  width: 40px; height: 40px; padding: 0; border-radius: var(--radius-xs);
+  background: var(--bg); border: none; cursor: pointer; font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* PROGRESS */
+.progress-bar { height: 4px; background: var(--border); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--primary); transition: width 0.4s ease; width: 0%; }
+
+/* SAVED */
+.saved-list { padding: 20px; }
+.saved-item {
+  background: var(--card); border-radius: var(--radius); padding: 16px;
+  margin-bottom: 12px; box-shadow: var(--shadow);
+}
+.saved-item-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+.saved-item-type {
+  padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+}
+.saved-item-type.uebernahme { background: var(--primary-light); color: var(--primary); }
+.saved-item-type.abgabe { background: var(--success-light); color: var(--success); }
+.saved-item-date { font-size: 12px; color: var(--text-muted); }
+.saved-item-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.saved-item-info { font-size: 13px; color: var(--text-secondary); }
+.saved-item-actions { display: flex; gap: 8px; margin-top: 12px; }
+.saved-item-actions .btn { width: auto; flex: 1; }
+
+.empty-state { text-align: center; padding: 60px 20px; }
+.empty-state-icon { font-size: 64px; margin-bottom: 16px; opacity: 0.3; }
+.empty-state-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.empty-state-desc { font-size: 14px; color: var(--text-secondary); }
+
+/* IMAGE VIEWER */
+.image-viewer {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 9500;
+  display: none; align-items: center; justify-content: center;
+}
+.image-viewer.active { display: flex; }
+.image-viewer img { max-width: 95%; max-height: 90dvh; object-fit: contain; border-radius: 8px; }
+.image-viewer-close {
+  position: absolute; top: calc(16px + var(--safe-top)); right: 16px;
+  background: rgba(255,255,255,0.2); border: none; color: white;
+  width: 44px; height: 44px; border-radius: 50%; font-size: 24px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* CONFIRM */
+.confirm-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9800;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+  backdrop-filter: blur(4px);
+}
+.confirm-overlay.active { display: flex; }
+.confirm-box {
+  background: white; border-radius: var(--radius); padding: 24px;
+  max-width: 340px; width: 100%; text-align: center; box-shadow: var(--shadow-xl);
+}
+.confirm-icon { font-size: 48px; margin-bottom: 12px; }
+.confirm-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+.confirm-msg { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.5; }
+.confirm-actions { display: flex; gap: 10px; }
+.confirm-actions .btn { flex: 1; }
+
+@media (max-width: 380px) {
+  .form-row { grid-template-columns: 1fr; }
+  .photo-grid { grid-template-columns: repeat(2, 1fr); }
+  .tab-btn { font-size: 11px; padding: 10px 4px; }
+}
+
+/* INSTALL BANNER */
+.install-banner {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: linear-gradient(135deg, #1E293B 0%, #0F172A 100%);
+  color: white; padding: 16px 20px calc(16px + var(--safe-bottom)); z-index: 200;
+  display: none; box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+  animation: slideUp 0.4s ease;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.install-banner.active { display: block; }
+.install-banner-inner { display: flex; align-items: center; gap: 14px; }
+.install-banner-icon { font-size: 32px; flex-shrink: 0; }
+.install-banner-text { flex: 1; }
+.install-banner-title { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+.install-banner-desc { font-size: 12px; color: #94A3B8; }
+.install-banner-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.install-banner-btn {
+  padding: 10px 18px; border-radius: 8px; border: none; font-size: 13px;
+  font-weight: 600; cursor: pointer; font-family: inherit;
+}
+.install-banner-btn.primary { background: var(--primary); color: white; }
+.install-banner-btn.ghost { background: transparent; color: #94A3B8; }
+</style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div class="image-viewer" id="imageViewer">
+  <button class="image-viewer-close" onclick="closeImageViewer()">✕</button>
+  <img id="imageViewerImg" src="" alt="">
+</div>
+
+<div class="confirm-overlay" id="confirmDialog">
+  <div class="confirm-box">
+    <div class="confirm-icon" id="confirmIcon"></div>
+    <div class="confirm-title" id="confirmTitle"></div>
+    <div class="confirm-msg" id="confirmMsg"></div>
+    <div class="confirm-actions">
+      <button class="btn btn-outline btn-sm" onclick="closeConfirm()">Abbrechen</button>
+      <button class="btn btn-danger btn-sm" id="confirmBtn">Bestätigen</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="sigModal">
+  <div class="sig-modal">
+    <div class="sig-modal-header">
+      <span class="sig-modal-title" id="sigModalTitle">Unterschrift</span>
+      <div class="sig-modal-actions">
+        <button class="btn-icon" onclick="clearSignaturePad()" title="Löschen">🗑️</button>
+        <button class="btn-icon" onclick="closeSignatureModal()" title="Schließen">✕</button>
+      </div>
+    </div>
+    <div class="sig-modal-body" id="sigPadContainer">
+      <canvas id="sigCanvas"></canvas>
+    </div>
+    <div class="sig-modal-footer">
+      <button class="btn btn-outline" onclick="closeSignatureModal()">Abbrechen</button>
+      <button class="btn btn-primary" onclick="saveSignature()">Übernehmen</button>
+    </div>
+  </div>
+</div>
+
+<header class="app-header">
+  <div class="header-inner">
+    <button class="header-back" id="headerBack" onclick="goHome()">←</button>
+    <div class="header-logo">
+      <div class="header-logo-icon">🚗</div>
+      <div>
+        <div class="header-title" id="headerTitle">DriveTrust</div>
+        <div class="header-subtitle" id="headerSubtitle">Fahrzeugüberführung</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- HOME -->
+<div class="screen active" id="screenHome">
+  <div class="home-content">
+    <div class="home-greeting">Willkommen 👋</div>
+    <div class="home-sub">Was möchtest du dokumentieren?</div>
+    <div class="home-card" onclick="openProtocol('uebernahme')">
+      <div class="home-card-icon blue">📋</div>
+      <div class="home-card-title">Fahrzeug-Übernahme</div>
+      <div class="home-card-desc">Dokumentiere den Zustand bei der Abholung des Fahrzeugs</div>
+      <div class="home-card-arrow">→</div>
+    </div>
+    <div class="home-card" onclick="openProtocol('abgabe')">
+      <div class="home-card-icon green">✅</div>
+      <div class="home-card-title">Fahrzeug-Abgabe</div>
+      <div class="home-card-desc">Erstelle das Übergabeprotokoll bei der Ablieferung</div>
+      <div class="home-card-arrow">→</div>
+    </div>
+    <div class="home-card" onclick="openSaved()">
+      <div class="home-card-icon amber">📁</div>
+      <div class="home-card-title">Gespeicherte Protokolle</div>
+      <div class="home-card-desc">Zugriff auf alle gespeicherten Übernahme- und Abgabeprotokolle</div>
+      <div class="home-card-arrow">→</div>
+    </div>
+    <div class="home-stats">
+      <div class="stat-card">
+        <div class="stat-num" id="statTotal">0</div>
+        <div class="stat-label">Protokolle gesamt</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statMonth">0</div>
+        <div class="stat-label">Diesen Monat</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FORM -->
+<div class="screen" id="screenForm">
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="form-container">
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="tab-info" onclick="switchTab(this)">📝 Infos</button>
+      <button class="tab-btn" data-tab="tab-fotos" onclick="switchTab(this)">📸 Fotos</button>
+      <button class="tab-btn" data-tab="tab-schaeden" onclick="switchTab(this)">⚠️ Schäden</button>
+      <button class="tab-btn" data-tab="tab-abschluss" onclick="switchTab(this)">✍️ Abschluss</button>
+    </div>
+
+    <!-- TAB INFO -->
+    <div class="tab-content active" id="tab-info">
+      <div class="form-section">
+        <div class="form-section-title"><span class="form-section-icon">🚘</span> Fahrzeugdaten</div>
+        <div class="form-group">
+          <label class="form-label">Kennzeichen <span class="required">*</span></label>
+          <input class="form-input" id="fKennzeichen" placeholder="z.B. B-DT 1234" autocapitalize="characters">
+          <div class="form-error-msg">Bitte Kennzeichen eingeben</div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Marke <span class="required">*</span></label>
+            <input class="form-input" id="fMarke" placeholder="z.B. BMW">
+            <div class="form-error-msg">Pflichtfeld</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Modell <span class="required">*</span></label>
+            <input class="form-input" id="fModell" placeholder="z.B. 320d">
+            <div class="form-error-msg">Pflichtfeld</div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Farbe</label>
+            <input class="form-input" id="fFarbe" placeholder="z.B. Schwarz">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Baujahr</label>
+            <input class="form-input" id="fBaujahr" placeholder="z.B. 2023" inputmode="numeric">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">FIN / VIN</label>
+          <input class="form-input" id="fFIN" placeholder="Fahrzeug-Identifikationsnummer" autocapitalize="characters">
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title"><span class="form-section-icon">📊</span> Zustand</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">KM-Stand <span class="required">*</span></label>
+            <input class="form-input" id="fKM" placeholder="z.B. 45230" inputmode="numeric">
+            <div class="form-error-msg">Pflichtfeld</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tankstand</label>
+            <select class="form-select" id="fTank">
+              <option value="">Bitte wählen</option>
+              <option>Voll (100%)</option>
+              <option>3/4 (75%)</option>
+              <option>1/2 (50%)</option>
+              <option>1/4 (25%)</option>
+              <option>Reserve</option>
+              <option>Leer</option>
+              <option>Elektrisch geladen</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Allgemeinzustand</label>
+          <select class="form-select" id="fZustand">
+            <option value="">Bitte wählen</option>
+            <option>Sehr gut – keine Mängel</option>
+            <option>Gut – leichte Gebrauchsspuren</option>
+            <option>Mittel – sichtbare Gebrauchsspuren</option>
+            <option>Schlecht – deutliche Mängel</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title"><span class="form-section-icon">📍</span> Ort &amp; Auftraggeber</div>
+        <div class="form-group">
+          <label class="form-label" id="labelOrt">Abholort <span class="required">*</span></label>
+          <input class="form-input" id="fOrt" placeholder="Adresse oder Standort">
+          <div class="form-error-msg">Pflichtfeld</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Auftraggeber</label>
+          <input class="form-input" id="fAuftraggeber" placeholder="Name des Auftraggebers">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ansprechpartner</label>
+          <input class="form-input" id="fAnsprech" placeholder="Vor- und Nachname">
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB FOTOS -->
+    <div class="tab-content" id="tab-fotos">
+      <div class="form-section">
+        <div class="form-section-title"><span class="form-section-icon">📸</span> Fahrzeugfotos</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">
+          Dokumentiere den Zustand mit Fotos. GPS und Zeitstempel werden automatisch erfasst.
+        </p>
+        <div class="photo-grid" id="photoGrid">
+          <div class="photo-add" onclick="takePhoto('vehicle')">
+            <div class="photo-add-icon">📷</div>
+            <div class="photo-add-text">Foto hinzufügen</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB SCHÄDEN -->
+    <div class="tab-content" id="tab-schaeden">
+      <div class="form-section">
+        <div class="form-section-title"><span class="form-section-icon">⚠️</span> Schadensdokumentation</div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
+          Dokumentiere alle vorhandenen Schäden mit Beschreibung und Fotos.
+        </p>
+        <div id="damageList"></div>
+        <button class="btn btn-outline btn-sm" onclick="addDamage()" style="margin-top:8px;">➕ Schaden hinzufügen</button>
+      </div>
+    </div>
+
+    <!-- TAB ABSCHLUSS -->
+    <div class="tab-content" id="tab-abschluss">
+      <div class="form-section">
+        <div class="form-section-title"><span class="form-section-icon">📝</span> Bemerkungen</div>
+        <div class="form-group">
+          <textarea class="form-textarea" id="fBemerkungen" placeholder="Weitere Anmerkungen zum Fahrzeug oder zur Übergabe..."></textarea>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title"><span class="form-section-icon">✍️</span> Unterschrift Fahrer</div>
+        <div class="form-group">
+          <label class="form-label">Name des Fahrers <span class="required">*</span></label>
+          <input class="form-input" id="fFahrerName" placeholder="Vor- und Nachname">
+          <div class="form-error-msg">Pflichtfeld</div>
+        </div>
+        <div class="signature-area" id="sigDriver" onclick="openSignatureModal('driver')">
+          <div class="signature-icon">✍️</div>
+          <div class="signature-hint">Tippen zum Unterschreiben</div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title"><span class="form-section-icon">✍️</span> Unterschrift Übergeber/Empfänger</div>
+        <div class="form-group">
+          <label class="form-label">Name</label>
+          <input class="form-input" id="fGegenName" placeholder="Vor- und Nachname">
+        </div>
+        <div class="signature-area" id="sigCounter" onclick="openSignatureModal('counter')">
+          <div class="signature-icon">✍️</div>
+          <div class="signature-hint">Tippen zum Unterschreiben</div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:20px;">
+        <button class="btn btn-primary" onclick="saveProtocol()">💾 Protokoll speichern</button>
+        <button class="btn btn-success" onclick="generateAndSharePDF()">📄 PDF erstellen &amp; teilen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SAVED -->
+<div class="screen" id="screenSaved">
+  <div class="saved-list" id="savedList"></div>
+</div>
+
+<input type="file" accept="image/*" capture="environment" id="cameraInput" style="display:none">
+
+<!-- INSTALL BANNER -->
+<div class="install-banner" id="installBanner">
+  <div class="install-banner-inner">
+    <div class="install-banner-icon">📲</div>
+    <div class="install-banner-text">
+      <div class="install-banner-title">App installieren</div>
+      <div class="install-banner-desc">DriveTrust auf dem Homescreen hinzufügen</div>
+    </div>
+    <div class="install-banner-actions">
+      <button class="install-banner-btn ghost" onclick="dismissInstall()">Später</button>
+      <button class="install-banner-btn primary" onclick="installApp()">Installieren</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// === STATE ===
+let currentProtocolType = '';
+let currentSignatureTarget = '';
+let signaturePad = null;
+let vehiclePhotos = [];
+let damages = [];
+let signatures = { driver: null, counter: null };
+let protocols = [];
+let savedScrollY = 0;
+
+// Load protocols safely
+try {
+  protocols = JSON.parse(localStorage.getItem('drivetrust_protocols') || '[]');
+  if (!Array.isArray(protocols)) protocols = [];
+} catch(e) { protocols = []; }
+
+// === TOAST ===
+function showToast(message, type) {
+  type = type || 'info';
+  const container = document.getElementById('toast-container');
+  const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.innerHTML = '<span class="toast-icon">' + (icons[type]||'ℹ') + '</span>' + message;
+  container.appendChild(t);
+  setTimeout(function() { if (t.parentNode) t.remove(); }, 3200);
+}
+
+// === NAV ===
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
+  document.getElementById(id).classList.add('active');
+}
+
+function goHome() {
+  showScreen('screenHome');
+  document.getElementById('headerBack').classList.remove('visible');
+  document.getElementById('headerTitle').textContent = 'DriveTrust';
+  document.getElementById('headerSubtitle').textContent = 'Fahrzeugüberführung';
+  updateStats();
+}
+
+function updateStats() {
+  document.getElementById('statTotal').textContent = protocols.length;
+  var now = new Date();
+  var count = 0;
+  for (var i = 0; i < protocols.length; i++) {
+    var d = new Date(protocols[i].date);
+    if (d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()) count++;
+  }
+  document.getElementById('statMonth').textContent = count;
+}
+
+// === PROTOCOL FORM ===
+function openProtocol(type) {
+  currentProtocolType = type;
+  vehiclePhotos = [];
+  damages = [];
+  signatures = { driver: null, counter: null };
+
+  // Reset
+  var inputs = document.querySelectorAll('#screenForm .form-input, #screenForm .form-textarea');
+  for (var i = 0; i < inputs.length; i++) { inputs[i].value = ''; inputs[i].classList.remove('error'); }
+  var selects = document.querySelectorAll('#screenForm .form-select');
+  for (var i = 0; i < selects.length; i++) { selects[i].selectedIndex = 0; selects[i].classList.remove('error'); }
+  document.getElementById('damageList').innerHTML = '';
+  renderPhotoGrid();
+  resetSignatureAreas();
+
+  var isU = type === 'uebernahme';
+  document.getElementById('labelOrt').innerHTML = (isU ? 'Abholort' : 'Abgabeort') + ' <span class="required">*</span>';
+  document.getElementById('fOrt').placeholder = isU ? 'Adresse des Abholorts' : 'Adresse des Abgabeorts';
+  document.getElementById('headerBack').classList.add('visible');
+  document.getElementById('headerTitle').textContent = isU ? 'Übernahme-Protokoll' : 'Abgabe-Protokoll';
+  document.getElementById('headerSubtitle').textContent = isU ? 'Fahrzeug abholen' : 'Fahrzeug abgeben';
+
+  document.querySelector('.tab-btn[data-tab="tab-info"]').click();
+  showScreen('screenForm');
+  updateProgress();
+  window.scrollTo(0, 0);
+}
+
+// === TABS ===
+function switchTab(btn) {
+  var btns = document.querySelectorAll('.tab-btn');
+  var contents = document.querySelectorAll('.tab-content');
+  for (var i = 0; i < btns.length; i++) btns[i].classList.remove('active');
+  for (var i = 0; i < contents.length; i++) contents[i].classList.remove('active');
+  btn.classList.add('active');
+  document.getElementById(btn.getAttribute('data-tab')).classList.add('active');
+  updateProgress();
+  window.scrollTo(0, 0);
+}
+
+function updateProgress() {
+  var tabs = document.querySelectorAll('.tab-btn');
+  var activeIdx = 0;
+  for (var i = 0; i < tabs.length; i++) { if (tabs[i].classList.contains('active')) activeIdx = i; }
+  document.getElementById('progressFill').style.width = ((activeIdx + 1) / tabs.length * 100) + '%';
+}
+
+// === PHOTOS ===
+var photoTarget = 'vehicle';
+var damagePhotoIdx = -1;
+
+function takePhoto(target, dmgIdx) {
+  photoTarget = target;
+  damagePhotoIdx = (dmgIdx !== undefined) ? dmgIdx : -1;
+  document.getElementById('cameraInput').click();
+}
+
+document.getElementById('cameraInput').addEventListener('change', function(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    var base64 = ev.target.result;
+    var timestamp = new Date().toLocaleString('de-DE');
+    
+    // Get GPS
+    getGPS(function(gps) {
+      var photo = { data: base64, timestamp: timestamp, gps: gps };
+      
+      if (photoTarget === 'vehicle') {
+        vehiclePhotos.push(photo);
+        renderPhotoGrid();
+        showToast('Foto hinzugefügt', 'success');
+      } else if (photoTarget === 'damage' && damagePhotoIdx >= 0 && damagePhotoIdx < damages.length) {
+        damages[damagePhotoIdx].photos.push(photo);
+        renderDamageList();
+        showToast('Schadensfoto hinzugefügt', 'success');
+      }
+    });
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+function getGPS(cb) {
+  if (!navigator.geolocation) { cb(null); return; }
+  navigator.geolocation.getCurrentPosition(
+    function(pos) { cb({ lat: pos.coords.latitude.toFixed(6), lng: pos.coords.longitude.toFixed(6) }); },
+    function() { cb(null); },
+    { timeout: 5000, enableHighAccuracy: true }
+  );
+}
+
+function renderPhotoGrid() {
+  var grid = document.getElementById('photoGrid');
+  grid.innerHTML = '';
+  
+  for (var i = 0; i < vehiclePhotos.length; i++) {
+    (function(idx) {
+      var photo = vehiclePhotos[idx];
+      var cell = document.createElement('div');
+      cell.className = 'photo-cell';
+      
+      var img = document.createElement('img');
+      img.src = photo.data;
+      img.alt = 'Foto ' + (idx+1);
+      img.onclick = function() { viewImage(photo.data); };
+      cell.appendChild(img);
+      
+      var overlay = document.createElement('div');
+      overlay.className = 'photo-overlay';
+      overlay.textContent = photo.timestamp + (photo.gps ? ' 📍' : '');
+      cell.appendChild(overlay);
+      
+      var del = document.createElement('button');
+      del.className = 'photo-delete';
+      del.textContent = '✕';
+      del.onclick = function(e) { e.stopPropagation(); removeVehiclePhoto(idx); };
+      cell.appendChild(del);
+      
+      grid.appendChild(cell);
+    })(i);
+  }
+
+  var addBtn = document.createElement('div');
+  addBtn.className = 'photo-add';
+  addBtn.onclick = function() { takePhoto('vehicle'); };
+  addBtn.innerHTML = '<div class="photo-add-icon">📷</div><div class="photo-add-text">Foto hinzufügen</div>';
+  grid.appendChild(addBtn);
+}
+
+function removeVehiclePhoto(idx) {
+  vehiclePhotos.splice(idx, 1);
+  renderPhotoGrid();
+  showToast('Foto entfernt', 'warning');
+}
+
+function viewImage(src) {
+  document.getElementById('imageViewerImg').src = src;
+  document.getElementById('imageViewer').classList.add('active');
+}
+function closeImageViewer() {
+  document.getElementById('imageViewer').classList.remove('active');
+}
+document.getElementById('imageViewer').addEventListener('click', function(e) {
+  if (e.target === this || e.target.classList.contains('image-viewer-close')) closeImageViewer();
+});
+
+// === DAMAGES ===
+function addDamage() {
+  damages.push({ beschreibung: '', position: '', schwere: '', photos: [] });
+  renderDamageList();
+}
+
+function renderDamageList() {
+  var list = document.getElementById('damageList');
+  list.innerHTML = '';
+  
+  for (var i = 0; i < damages.length; i++) {
+    (function(idx) {
+      var dmg = damages[idx];
+      var item = document.createElement('div');
+      item.className = 'damage-item';
+      
+      var posOptions = ['', 'Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts', 'Dach', 'Front', 'Heck', 'Innenraum'];
+      var posLabels = ['Wählen', 'Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts', 'Dach', 'Front', 'Heck', 'Innenraum'];
+      var posHtml = '';
+      for (var p = 0; p < posOptions.length; p++) {
+        posHtml += '<option value="' + posOptions[p] + '"' + (dmg.position === posOptions[p] && p > 0 ? ' selected' : '') + '>' + posLabels[p] + '</option>';
+      }
+      
+      var sevOptions = ['', 'Leicht', 'Mittel', 'Schwer'];
+      var sevHtml = '';
+      for (var s = 0; s < sevOptions.length; s++) {
+        sevHtml += '<option value="' + sevOptions[s] + '"' + (dmg.schwere === sevOptions[s] && s > 0 ? ' selected' : '') + '>' + (s === 0 ? 'Wählen' : sevOptions[s]) + '</option>';
+      }
+      
+      var photosHtml = '';
+      for (var j = 0; j < dmg.photos.length; j++) {
+        photosHtml += '<div class="damage-photo-cell"><img src="' + dmg.photos[j].data + '" alt="Schadensfoto"></div>';
+      }
+      
+      item.innerHTML =
+        '<div class="damage-item-header">' +
+          '<span class="damage-item-num">Schaden #' + (idx+1) + '</span>' +
+          '<button class="damage-item-remove" data-idx="' + idx + '">Entfernen</button>' +
+        '</div>' +
+        '<div class="form-group">' +
+          '<label class="form-label">Beschreibung</label>' +
+          '<input class="form-input dmg-beschreibung" data-idx="' + idx + '" placeholder="Art des Schadens" value="' + escapeHtml(dmg.beschreibung) + '">' +
+        '</div>' +
+        '<div class="form-row">' +
+          '<div class="form-group">' +
+            '<label class="form-label">Position</label>' +
+            '<select class="form-select dmg-position" data-idx="' + idx + '">' + posHtml + '</select>' +
+          '</div>' +
+          '<div class="form-group">' +
+            '<label class="form-label">Schwere</label>' +
+            '<select class="form-select dmg-schwere" data-idx="' + idx + '">' + sevHtml + '</select>' +
+          '</div>' +
+        '</div>' +
+        '<div class="damage-photos">' +
+          photosHtml +
+          '<div class="photo-add" style="aspect-ratio:1;" data-photo-idx="' + idx + '">' +
+            '<div class="photo-add-icon" style="font-size:20px;">📷</div>' +
+          '</div>' +
+        '</div>';
+      
+      list.appendChild(item);
+    })(i);
+  }
+  
+  // Attach events
+  list.querySelectorAll('.damage-item-remove').forEach(function(btn) {
+    btn.onclick = function() { removeDamage(parseInt(this.getAttribute('data-idx'))); };
+  });
+  list.querySelectorAll('.dmg-beschreibung').forEach(function(inp) {
+    inp.oninput = function() { damages[parseInt(this.getAttribute('data-idx'))].beschreibung = this.value; };
+  });
+  list.querySelectorAll('.dmg-position').forEach(function(sel) {
+    sel.onchange = function() { damages[parseInt(this.getAttribute('data-idx'))].position = this.value; };
+  });
+  list.querySelectorAll('.dmg-schwere').forEach(function(sel) {
+    sel.onchange = function() { damages[parseInt(this.getAttribute('data-idx'))].schwere = this.value; };
+  });
+  list.querySelectorAll('.damage-photos .photo-add').forEach(function(btn) {
+    btn.onclick = function() { takePhoto('damage', parseInt(this.getAttribute('data-photo-idx'))); };
+  });
+  list.querySelectorAll('.damage-photo-cell img').forEach(function(img) {
+    img.onclick = function() { viewImage(this.src); };
+  });
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function removeDamage(idx) {
+  showConfirm('🗑️', 'Schaden entfernen?', 'Dieser Schaden und alle Fotos werden gelöscht.', function() {
+    damages.splice(idx, 1);
+    renderDamageList();
+    showToast('Schaden entfernt', 'warning');
+  });
+}
+
+// === CONFIRM ===
+var confirmCallback = null;
+function showConfirm(icon, title, msg, onOk) {
+  document.getElementById('confirmIcon').textContent = icon;
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent = msg;
+  confirmCallback = onOk;
+  document.getElementById('confirmBtn').onclick = function() { closeConfirm(); if (confirmCallback) confirmCallback(); };
+  document.getElementById('confirmDialog').classList.add('active');
+}
+function closeConfirm() {
+  document.getElementById('confirmDialog').classList.remove('active');
+  confirmCallback = null;
+}
+
+// === SIGNATURE ===
+function openSignatureModal(target) {
+  currentSignatureTarget = target;
+  document.getElementById('sigModalTitle').textContent = target === 'driver' ? 'Unterschrift Fahrer' : 'Unterschrift Übergeber/Empfänger';
+  document.getElementById('sigModal').classList.add('active');
+  
+  savedScrollY = window.scrollY;
+  document.body.style.overflow = 'hidden';
+  document.body.style.position = 'fixed';
+  document.body.style.width = '100%';
+  document.body.style.top = '-' + savedScrollY + 'px';
+
+  requestAnimationFrame(function() {
+    var canvas = document.getElementById('sigCanvas');
+    var container = document.getElementById('sigPadContainer');
+    canvas.width = container.offsetWidth;
+    canvas.height = container.offsetHeight;
+    
+    if (signaturePad) { try { signaturePad.off(); } catch(e){} }
+    signaturePad = new SignaturePad(canvas, {
+      backgroundColor: 'rgb(255, 255, 255)',
+      penColor: 'rgb(15, 23, 42)',
+      minWidth: 1.5,
+      maxWidth: 3,
+      velocityFilterWeight: 0.7
+    });
+  });
+}
+
+function closeSignatureModal() {
+  document.getElementById('sigModal').classList.remove('active');
+  document.body.style.overflow = '';
+  document.body.style.position = '';
+  document.body.style.width = '';
+  document.body.style.top = '';
+  window.scrollTo(0, savedScrollY);
+}
+
+function clearSignaturePad() {
+  if (signaturePad) signaturePad.clear();
+}
+
+function saveSignature() {
+  if (!signaturePad || signaturePad.isEmpty()) {
+    showToast('Bitte unterschreibe zuerst', 'warning');
+    return;
+  }
+  var dataUrl = signaturePad.toDataURL('image/png');
+  signatures[currentSignatureTarget] = dataUrl;
+  
+  var areaId = currentSignatureTarget === 'driver' ? 'sigDriver' : 'sigCounter';
+  var area = document.getElementById(areaId);
+  area.classList.add('has-signature');
+  area.innerHTML = '<img src="' + dataUrl + '" alt="Unterschrift">';
+  area.onclick = function() { openSignatureModal(currentSignatureTarget); };
+  
+  closeSignatureModal();
+  showToast('Unterschrift gespeichert', 'success');
+}
+
+function resetSignatureAreas() {
+  ['sigDriver', 'sigCounter'].forEach(function(id) {
+    var area = document.getElementById(id);
+    area.classList.remove('has-signature');
+    area.innerHTML = '<div class="signature-icon">✍️</div><div class="signature-hint">Tippen zum Unterschreiben</div>';
+  });
+  // Re-attach click handlers
+  document.getElementById('sigDriver').onclick = function() { openSignatureModal('driver'); };
+  document.getElementById('sigCounter').onclick = function() { openSignatureModal('counter'); };
+}
+
+// === VALIDATION ===
+function validateForm() {
+  var valid = true;
+  var required = [
+    { id: 'fKennzeichen' }, { id: 'fMarke' }, { id: 'fModell' },
+    { id: 'fKM' }, { id: 'fOrt' }, { id: 'fFahrerName' }
+  ];
+
+  for (var i = 0; i < required.length; i++) {
+    var el = document.getElementById(required[i].id);
+    if (!el.value.trim()) {
+      el.classList.add('error', 'shake');
+      setTimeout((function(e) { return function() { e.classList.remove('shake'); }; })(el), 500);
+      valid = false;
+    } else {
+      el.classList.remove('error');
+    }
+  }
+
+  if (!valid) {
+    showToast('Bitte fülle alle Pflichtfelder aus', 'error');
+    var infoIds = ['fKennzeichen', 'fMarke', 'fModell', 'fKM', 'fOrt'];
+    var hasInfoErr = false;
+    for (var j = 0; j < infoIds.length; j++) {
+      if (document.getElementById(infoIds[j]).classList.contains('error')) { hasInfoErr = true; break; }
+    }
+    if (hasInfoErr) {
+      document.querySelector('.tab-btn[data-tab="tab-info"]').click();
+    } else {
+      document.querySelector('.tab-btn[data-tab="tab-abschluss"]').click();
+    }
+  }
+  return valid;
+}
+
+document.addEventListener('input', function(e) {
+  if (e.target.classList.contains('form-input') || e.target.classList.contains('form-select')) {
+    e.target.classList.remove('error');
+  }
+});
+
+// === BUILD DATA ===
+function buildProtocolData() {
+  return {
+    id: Date.now().toString(36) + Math.random().toString(36).substr(2, 5),
+    type: currentProtocolType,
+    date: new Date().toISOString(),
+    kennzeichen: document.getElementById('fKennzeichen').value.trim(),
+    marke: document.getElementById('fMarke').value.trim(),
+    modell: document.getElementById('fModell').value.trim(),
+    farbe: document.getElementById('fFarbe').value.trim(),
+    baujahr: document.getElementById('fBaujahr').value.trim(),
+    fin: document.getElementById('fFIN').value.trim(),
+    km: document.getElementById('fKM').value.trim(),
+    tank: document.getElementById('fTank').value,
+    zustand: document.getElementById('fZustand').value,
+    ort: document.getElementById('fOrt').value.trim(),
+    auftraggeber: document.getElementById('fAuftraggeber').value.trim(),
+    ansprechpartner: document.getElementById('fAnsprech').value.trim(),
+    bemerkungen: document.getElementById('fBemerkungen').value.trim(),
+    fahrerName: document.getElementById('fFahrerName').value.trim(),
+    gegenName: document.getElementById('fGegenName').value.trim(),
+    photos: vehiclePhotos.map(function(p) { return { data: p.data, timestamp: p.timestamp, gps: p.gps }; }),
+    damages: damages.map(function(d) { return { beschreibung: d.beschreibung, position: d.position, schwere: d.schwere, photos: d.photos }; }),
+    signatures: { driver: signatures.driver, counter: signatures.counter }
+  };
+}
+
+// === SAVE ===
+function saveProtocol() {
+  if (!validateForm()) return;
+  var protocol = buildProtocolData();
+  protocols.push(protocol);
+  try { localStorage.setItem('drivetrust_protocols', JSON.stringify(protocols)); } catch(e) {
+    showToast('Speicher voll – bitte alte Protokolle löschen', 'error');
+    protocols.pop();
+    return;
+  }
+  showToast('Protokoll gespeichert! ✓', 'success');
+  setTimeout(goHome, 600);
+}
+
+// === PDF ===
+function generateAndSharePDF() {
+  if (!validateForm()) return;
+  showToast('PDF wird erstellt...', 'info');
+
+  setTimeout(function() {
+    try {
+      var jsPDF = window.jspdf.jsPDF;
+      var doc = new jsPDF('p', 'mm', 'a4');
+      var protocol = buildProtocolData();
+      var W = 210, M = 15, CW = W - 2 * M;
+      var y = M;
+      var typeLabel = protocol.type === 'uebernahme' ? 'Übernahme-Protokoll' : 'Abgabe-Protokoll';
+
+      // Header
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, W, 36, 'F');
+      doc.setTextColor(255); doc.setFontSize(20); doc.setFont(undefined, 'bold');
+      doc.text('DriveTrust', M, 16);
+      doc.setFontSize(11); doc.setFont(undefined, 'normal');
+      doc.text(typeLabel, M, 24);
+      doc.setFontSize(9);
+      doc.text(new Date(protocol.date).toLocaleString('de-DE'), M, 30);
+      y = 44;
+      doc.setTextColor(15, 23, 42);
+
+      // Fahrzeugdaten
+      y = pdfSection(doc, 'Fahrzeugdaten', y, M, CW);
+      y = pdfTable(doc, [
+        ['Kennzeichen', protocol.kennzeichen],
+        ['Marke / Modell', protocol.marke + ' ' + protocol.modell],
+        ['Farbe', protocol.farbe || '–'],
+        ['Baujahr', protocol.baujahr || '–'],
+        ['FIN', protocol.fin || '–']
+      ], y, M, CW);
+      y += 4;
+
+      // Zustand
+      y = pdfSection(doc, 'Zustand & Ort', y, M, CW);
+      y = pdfTable(doc, [
+        ['KM-Stand', protocol.km + ' km'],
+        ['Tankstand', protocol.tank || '–'],
+        ['Zustand', protocol.zustand || '–'],
+        [protocol.type === 'uebernahme' ? 'Abholort' : 'Abgabeort', protocol.ort],
+        ['Auftraggeber', protocol.auftraggeber || '–'],
+        ['Ansprechpartner', protocol.ansprechpartner || '–']
+      ], y, M, CW);
+      y += 4;
+
+      // Schäden
+      if (protocol.damages.length > 0) {
+        y = pdfPageBreak(doc, y, 30);
+        y = pdfSection(doc, 'Schäden (' + protocol.damages.length + ')', y, M, CW);
+        for (var i = 0; i < protocol.damages.length; i++) {
+          var dmg = protocol.damages[i];
+          y = pdfPageBreak(doc, y, 18);
+          doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.setTextColor(15,23,42);
+          doc.text('Schaden #' + (i+1), M, y); y += 5;
+          doc.setFont(undefined, 'normal'); doc.setFontSize(9);
+          if (dmg.beschreibung) { doc.text('Beschreibung: ' + dmg.beschreibung, M+2, y); y += 4; }
+          if (dmg.position) { doc.text('Position: ' + dmg.position, M+2, y); y += 4; }
+          if (dmg.schwere) { doc.text('Schwere: ' + dmg.schwere, M+2, y); y += 4; }
+          y += 3;
+        }
+      }
+
+      // Bemerkungen
+      if (protocol.bemerkungen) {
+        y = pdfPageBreak(doc, y, 20);
+        y = pdfSection(doc, 'Bemerkungen', y, M, CW);
+        doc.setFontSize(9); doc.setFont(undefined, 'normal'); doc.setTextColor(15,23,42);
+        var lines = doc.splitTextToSize(protocol.bemerkungen, CW);
+        doc.text(lines, M, y);
+        y += lines.length * 4 + 4;
+      }
+
+      // Unterschriften
+      y = pdfPageBreak(doc, y, 50);
+      y = pdfSection(doc, 'Unterschriften', y, M, CW);
+      var sigW = CW / 2 - 4;
+      doc.setFontSize(9); doc.setFont(undefined, 'bold'); doc.setTextColor(15,23,42);
+      doc.text('Fahrer: ' + protocol.fahrerName, M, y);
+      if (protocol.signatures.driver) {
+        try { doc.addImage(protocol.signatures.driver, 'PNG', M, y+2, sigW, 25); } catch(e){}
+      }
+      doc.text(protocol.gegenName || 'Übergeber/Empfänger', M + sigW + 8, y);
+      if (protocol.signatures.counter) {
+        try { doc.addImage(protocol.signatures.counter, 'PNG', M + sigW + 8, y+2, sigW, 25); } catch(e){}
+      }
+      y += 32;
+      doc.setDrawColor(200); doc.line(M, y, M+sigW, y); doc.line(M+sigW+8, y, M+CW, y);
+
+      // Footer
+      var pc = doc.getNumberOfPages();
+      for (var p = 1; p <= pc; p++) {
+        doc.setPage(p); doc.setFontSize(7); doc.setTextColor(150);
+        doc.text('DriveTrust – ' + new Date().toLocaleString('de-DE') + ' – Seite ' + p + '/' + pc, W/2, 290, { align: 'center' });
+      }
+
+      var dateStr = new Date().toISOString().split('T')[0];
+      var fname = 'DriveTrust_' + typeLabel.replace(/[-\s]/g, '') + '_' + protocol.kennzeichen.replace(/\s/g, '') + '_' + dateStr + '.pdf';
+      
+      var blob = doc.output('blob');
+      sharePDF(blob, fname, typeLabel + ' – ' + protocol.kennzeichen, protocol);
+
+    } catch(err) {
+      console.error('PDF Error:', err);
+      showToast('Fehler bei PDF-Erstellung: ' + err.message, 'error');
+    }
+  }, 100);
+}
+
+function sharePDF(blob, fname, title, protocol) {
+  if (navigator.share && navigator.canShare) {
+    try {
+      var file = new File([blob], fname, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [file] })) {
+        navigator.share({ title: title, files: [file] }).then(function() {
+          showToast('PDF geteilt! ✓', 'success');
+          saveProtocolData(protocol);
+          setTimeout(goHome, 600);
+        }).catch(function(e) {
+          if (e.name !== 'AbortError') downloadBlob(blob, fname, protocol);
+        });
+        return;
+      }
+    } catch(e) {}
+  }
+  downloadBlob(blob, fname, protocol);
+}
+
+function downloadBlob(blob, fname, protocol) {
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = fname;
+  document.body.appendChild(a); a.click();
+  setTimeout(function() { document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+  showToast('PDF heruntergeladen! ✓', 'success');
+  saveProtocolData(protocol);
+  setTimeout(goHome, 600);
+}
+
+function saveProtocolData(protocol) {
+  protocols.push(protocol);
+  try { localStorage.setItem('drivetrust_protocols', JSON.stringify(protocols)); } catch(e) {}
+}
+
+function pdfSection(doc, title, y, M, CW) {
+  y = pdfPageBreak(doc, y, 12);
+  doc.setFillColor(241, 245, 249);
+  doc.roundedRect(M, y-4, CW, 10, 2, 2, 'F');
+  doc.setFontSize(11); doc.setFont(undefined, 'bold'); doc.setTextColor(15,23,42);
+  doc.text(title, M+4, y+2);
+  return y + 12;
+}
+
+function pdfTable(doc, rows, y, M, CW) {
+  doc.setFontSize(9);
+  var colW = CW / 2;
+  for (var i = 0; i < rows.length; i++) {
+    y = pdfPageBreak(doc, y, 8);
+    doc.setFont(undefined, 'bold'); doc.setTextColor(100, 116, 139);
+    doc.text(rows[i][0], M+2, y);
+    doc.setFont(undefined, 'normal'); doc.setTextColor(15, 23, 42);
+    var val = String(rows[i][1]);
+    if (val.length > 40) val = val.substring(0, 40) + '...';
+    doc.text(val, M + colW, y);
+    y += 6;
+  }
+  return y;
+}
+
+function pdfPageBreak(doc, y, needed) {
+  if (y + needed > 280) { doc.addPage(); return 15; }
+  return y;
+}
+
+// === SAVED PROTOCOLS ===
+function openSaved() {
+  document.getElementById('headerBack').classList.add('visible');
+  document.getElementById('headerTitle').textContent = 'Gespeicherte Protokolle';
+  document.getElementById('headerSubtitle').textContent = protocols.length + ' Protokolle';
+  showScreen('screenSaved');
+  renderSavedList();
+}
+
+function renderSavedList() {
+  var list = document.getElementById('savedList');
+  
+  if (protocols.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-title">Keine Protokolle</div><div class="empty-state-desc">Erstelle dein erstes Übernahme- oder Abgabeprotokoll.</div></div>';
+    return;
+  }
+
+  list.innerHTML = '';
+  for (var i = protocols.length - 1; i >= 0; i--) {
+    (function(idx) {
+      var p = protocols[idx];
+      var date = new Date(p.date);
+      var typeCls = p.type === 'uebernahme' ? 'uebernahme' : 'abgabe';
+      var typeLbl = p.type === 'uebernahme' ? 'Übernahme' : 'Abgabe';
+
+      var item = document.createElement('div');
+      item.className = 'saved-item';
+      item.innerHTML =
+        '<div class="saved-item-header">' +
+          '<span class="saved-item-type ' + typeCls + '">' + typeLbl + '</span>' +
+          '<span class="saved-item-date">' + date.toLocaleDateString('de-DE') + ' ' + date.toLocaleTimeString('de-DE', {hour:'2-digit',minute:'2-digit'}) + '</span>' +
+        '</div>' +
+        '<div class="saved-item-title">' + escapeHtml(p.marke + ' ' + p.modell) + '</div>' +
+        '<div class="saved-item-info">' + escapeHtml(p.kennzeichen) + ' · ' + escapeHtml(p.km) + ' km · ' + escapeHtml(p.ort) + '</div>' +
+        '<div class="saved-item-actions">' +
+          '<button class="btn btn-outline btn-sm saved-del" data-idx="' + idx + '">🗑️ Löschen</button>' +
+          '<button class="btn btn-primary btn-sm saved-pdf" data-idx="' + idx + '">📄 PDF</button>' +
+        '</div>';
+      list.appendChild(item);
+    })(i);
+  }
+  
+  list.querySelectorAll('.saved-del').forEach(function(btn) {
+    btn.onclick = function(e) { e.stopPropagation(); deleteProtocol(parseInt(this.getAttribute('data-idx'))); };
+  });
+  list.querySelectorAll('.saved-pdf').forEach(function(btn) {
+    btn.onclick = function(e) { e.stopPropagation(); reExportPDF(parseInt(this.getAttribute('data-idx'))); };
+  });
+}
+
+function deleteProtocol(idx) {
+  showConfirm('🗑️', 'Protokoll löschen?', 'Dieses Protokoll wird unwiderruflich gelöscht.', function() {
+    protocols.splice(idx, 1);
+    try { localStorage.setItem('drivetrust_protocols', JSON.stringify(protocols)); } catch(e){}
+    document.getElementById('headerSubtitle').textContent = protocols.length + ' Protokolle';
+    renderSavedList();
+    showToast('Protokoll gelöscht', 'warning');
+  });
+}
+
+function reExportPDF(idx) {
+  var p = protocols[idx];
+  showToast('PDF wird erstellt...', 'info');
+  
+  setTimeout(function() {
+    try {
+      var jsPDF = window.jspdf.jsPDF;
+      var doc = new jsPDF('p', 'mm', 'a4');
+      var W = 210, M = 15, CW = W - 2*M, y = M;
+      var tl = p.type === 'uebernahme' ? 'Übernahme-Protokoll' : 'Abgabe-Protokoll';
+
+      doc.setFillColor(15,23,42); doc.rect(0,0,W,36,'F');
+      doc.setTextColor(255); doc.setFontSize(20); doc.setFont(undefined,'bold');
+      doc.text('DriveTrust', M, 16);
+      doc.setFontSize(11); doc.setFont(undefined,'normal'); doc.text(tl, M, 24);
+      doc.setFontSize(9); doc.text(new Date(p.date).toLocaleString('de-DE'), M, 30);
+      y = 44; doc.setTextColor(15,23,42);
+
+      y = pdfSection(doc, 'Fahrzeugdaten', y, M, CW);
+      y = pdfTable(doc, [
+        ['Kennzeichen', p.kennzeichen], ['Marke / Modell', p.marke+' '+p.modell],
+        ['Farbe', p.farbe||'–'], ['FIN', p.fin||'–']
+      ], y, M, CW);
+      y += 4;
+      y = pdfSection(doc, 'Zustand & Ort', y, M, CW);
+      y = pdfTable(doc, [
+        ['KM-Stand', p.km+' km'], ['Tankstand', p.tank||'–'],
+        ['Zustand', p.zustand||'–'], ['Ort', p.ort],
+        ['Auftraggeber', p.auftraggeber||'–']
+      ], y, M, CW);
+
+      if (p.bemerkungen) {
+        y += 4; y = pdfSection(doc, 'Bemerkungen', y, M, CW);
+        doc.setFontSize(9); doc.setFont(undefined,'normal'); doc.setTextColor(15,23,42);
+        var lines = doc.splitTextToSize(p.bemerkungen, CW);
+        doc.text(lines, M, y); y += lines.length * 4 + 4;
+      }
+
+      if (p.signatures) {
+        y = pdfPageBreak(doc, y, 50);
+        y = pdfSection(doc, 'Unterschriften', y, M, CW);
+        var sw = CW/2-4;
+        doc.setFontSize(9); doc.setFont(undefined,'bold'); doc.setTextColor(15,23,42);
+        doc.text('Fahrer: '+(p.fahrerName||''), M, y);
+        if (p.signatures.driver) try { doc.addImage(p.signatures.driver,'PNG',M,y+2,sw,25); } catch(e){}
+        doc.text(p.gegenName||'Übergeber/Empfänger', M+sw+8, y);
+        if (p.signatures.counter) try { doc.addImage(p.signatures.counter,'PNG',M+sw+8,y+2,sw,25); } catch(e){}
+      }
+
+      var pc = doc.getNumberOfPages();
+      for (var pg = 1; pg <= pc; pg++) {
+        doc.setPage(pg); doc.setFontSize(7); doc.setTextColor(150);
+        doc.text('DriveTrust – Seite '+pg+'/'+pc, W/2, 290, {align:'center'});
+      }
+
+      var ds = new Date(p.date).toISOString().split('T')[0];
+      var fn = 'DriveTrust_'+tl.replace(/[-\s]/g,'')+'_'+p.kennzeichen.replace(/\s/g,'')+'_'+ds+'.pdf';
+      var blob = doc.output('blob');
+      
+      if (navigator.share && navigator.canShare) {
+        try {
+          var file = new File([blob], fn, {type:'application/pdf'});
+          if (navigator.canShare({files:[file]})) {
+            navigator.share({title:tl+' – '+p.kennzeichen, files:[file]}).then(function() {
+              showToast('PDF geteilt!', 'success');
+            }).catch(function(){});
+            return;
+          }
+        } catch(e) {}
+      }
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = fn;
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ document.body.removeChild(a); URL.revokeObjectURL(url); }, 100);
+      showToast('PDF heruntergeladen!', 'success');
+    } catch(err) {
+      showToast('PDF-Fehler: ' + err.message, 'error');
+    }
+  }, 100);
+}
+
+// === INIT ===
+updateStats();
+
+// === SERVICE WORKER & PWA INSTALL ===
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js').then(function(reg) {
+      console.log('SW registered:', reg.scope);
+    }).catch(function(err) {
+      console.log('SW registration failed:', err);
+    });
+  });
+}
+
+var deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  // Show install banner after short delay
+  var dismissed = localStorage.getItem('drivetrust_install_dismissed');
+  if (!dismissed) {
+    setTimeout(function() {
+      document.getElementById('installBanner').classList.add('active');
+    }, 2000);
+  }
+});
+
+function installApp() {
+  if (!deferredPrompt) {
+    // Fallback: show manual instructions
+    showToast('Nutze "Zum Startbildschirm" im Browser-Menü', 'info');
+    document.getElementById('installBanner').classList.remove('active');
+    return;
+  }
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function(result) {
+    if (result.outcome === 'accepted') {
+      showToast('App wird installiert! 🎉', 'success');
+    }
+    deferredPrompt = null;
+    document.getElementById('installBanner').classList.remove('active');
+  });
+}
+
+function dismissInstall() {
+  document.getElementById('installBanner').classList.remove('active');
+  localStorage.setItem('drivetrust_install_dismissed', Date.now());
+}
+
+window.addEventListener('appinstalled', function() {
+  document.getElementById('installBanner').classList.remove('active');
+  deferredPrompt = null;
+  showToast('DriveTrust installiert! ✓', 'success');
+});
+</script>
+</body>
+</html>
